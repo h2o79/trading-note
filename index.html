@@ -74,7 +74,7 @@ input.n{font-family:var(--mono)}textarea{min-height:72px;resize:vertical}
 .bar em{font-style:normal;font-family:var(--mono);text-align:right}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px}
 .t1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.t1 strong{font-size:16px}
-.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap;flex:none}
 .tag.mk{color:var(--up);border-color:var(--up)}
 .pill{font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;margin-left:auto}
 .p-plan{background:var(--planbg);color:var(--plan)}.p-hold{background:var(--holdbg);color:var(--hold)}
@@ -490,7 +490,7 @@ function renderH(){const s=stats();
  $("hNews").innerHTML=an.length?an.map(n=>'<li><span>'+esc(n.title)+'</span><span class="msg num">'+esc((n.date||"").slice(5))+'</span></li>').join(""):'<li><span class="msg">'+(state==="loading"?"불러오는 중…":"A급 뉴스가 없어요.")+'</span></li>';
  $("kHold").textContent=state==="loading"?"–":s.hold;$("kPlan").textContent=state==="loading"?"–":s.planToday;
  const r=reviews.find(x=>x.id===today());$("kReview").textContent=state==="loading"?"–":r?"작성":"아직";$("kReview").className=r?"":"up";
- $("kWin").textContent=s.win==null?"–":s.win+"%";
+ $("kWin").textContent=s.win==null?"–":s.win+"% ("+s.n+"건)";
  const h=trades.filter(t=>t.status==="hold").sort((a,b)=>(b.date||"").localeCompare(a.date||""));
  $("hHold").innerHTML=h.length?h.map(t=>'<li><span>'+esc(t.name)+' <span class="tag">'+(t.market==="US"?"미국":"국내")+'</span></span><span class="num">'+fP(num(t.entry),t.market)+(num(t.qty)?" × "+num(t.qty):"")+'</span></li>').join(""):'<li><span class="msg">'+(state==="loading"?"불러오는 중…":"보유 중인 종목이 없어요.")+'</span></li>';
  $("hReview").innerHTML=r?'<div class="memo">'+esc(r.lesson||r.good||r.bad||"작성함")+'</div><p><a class="btn ghost sm" href="#review">복기 보기</a></p>':'<p class="msg" style="margin-top:0">오늘 복기를 아직 안 썼어요. 장 끝나고 5분이면 돼요.</p><a class="btn sm" href="#review">오늘 복기 쓰기</a>';
