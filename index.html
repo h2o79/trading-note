@@ -412,12 +412,13 @@ $("tList").addEventListener("click",async ev=>{const b=ev.target.closest("button
 const RF=["rMarket","rGood","rBad","rLesson","rTomorrow"],RK=["market","good","bad","lesson","tomorrow"];
 function fillR(){const d=$("rDate").value,r=reviews.find(x=>x.id===d);RF.forEach((f,i)=>$(f).value=r?.[RK[i]]||"");$("rScore").value=r?.score?String(r.score):"";
  const dt=trades.filter(t=>t.date===d);$("rTrades").innerHTML=dt.length?'<div class="msg" style="margin-bottom:6px">이날 매매 '+dt.length+'건</div><ul class="mini">'+dt.map(t=>{const c=calc(t);return'<li><span>'+esc(t.name)+' <span class="tag">'+({plan:"계획",hold:"보유",closed:"청산"}[t.status]||"")+'</span></span><span class="num '+cls(c.pct)+'">'+fPct(c.pct)+'</span></li>'}).join("")+'</ul>':'<div class="msg">이날 기록된 매매가 없어요.</div>';
- $("rStocks").innerHTML="";const ss=Array.isArray(r?.stocks)&&r.stocks.length?r.stocks:[...new Set(dt.map(t=>t.name))].map(n=>({name:n}));ss.forEach(addSRow)}
+ $("rStocks").innerHTML="";const ss=Array.isArray(r?.stocks)&&r.stocks.length?r.stocks:[...new Set(dt.map(t=>t.name).concat(d===today()?trades.filter(t=>t.status==="hold").map(t=>t.name):[]))].map(n=>({name:n}));ss.forEach(addSRow);rDirty=false}
 function addSRow(s){s=s||{};const d=document.createElement("div");d.className="srow card";d.innerHTML='<input class="sN" placeholder="종목명" aria-label="종목명"><input class="sC n" placeholder="등락 %" inputmode="decimal" aria-label="등락률"><textarea class="sT" placeholder="예: 시초 +5% 갭 후 밀림, 14시 거래량 터지며 회복 / 공구리 지지 / 재료: 수주 공시" aria-label="움직임·특이점"></textarea><div class="del"><button class="btn ghost sm sDel" type="button">칸 삭제</button></div>';d.querySelector(".sN").value=s.name||"";d.querySelector(".sC").value=s.chg??"";d.querySelector(".sT").value=s.note||"";$("rStocks").appendChild(d)}
 const readStocks=()=>[...document.querySelectorAll("#rStocks .srow")].map(x=>({name:x.querySelector(".sN").value.trim(),chg:num(x.querySelector(".sC").value),note:x.querySelector(".sT").value.trim()})).filter(s=>s.name||s.note);
 $("rAddS").addEventListener("click",()=>addSRow());
 $("rStocks").addEventListener("click",e=>{const b=e.target.closest(".sDel");if(b)b.closest(".srow").remove()});
 $("rDate").addEventListener("change",fillR);
+let rDirty=false;$("rf").addEventListener("input",()=>{rDirty=true});
 $("rf").addEventListener("submit",async ev=>{ev.preventDefault();if(!db){$("rMsg").textContent="저장소에 연결되지 않아 저장할 수 없어요.";return}
  const d=$("rDate").value;if(!d)return;const o={date:d,score:num($("rScore").value),updatedAt:Date.now()};RF.forEach((f,i)=>o[RK[i]]=$(f).value.trim());o.stocks=readStocks();
  $("rSave").disabled=true;$("rMsg").textContent="저장 중…";try{await db.collection("reviews").doc(d).set(o);$("rMsg").textContent="저장했어요."}catch(e){$("rMsg").textContent="저장하지 못했어요. 잠시 후 다시 눌러 주세요."}finally{$("rSave").disabled=false}});
@@ -529,7 +530,7 @@ function makeDb(){return{collection(col){return{
 
 function startData(){db=makeDb();state="loading";$("conn").textContent="불러오는 중…";
  const sub=(col,set)=>db.collection(col).onSnapshot(snap=>{state="ok";$("conn").textContent="저장됨 · "+(user.email||"");set(snap.docs.map(d=>Object.assign({id:d.id},d.data())));
-  if(col==="reviews")fillR();if(col==="market")fillM();renderAll()},()=>{state="ok";$("conn").textContent="불러오기 실패 · 새로고침해 보세요";renderAll()});
+  if(col==="reviews"||(col==="trades"&&!rDirty))fillR();if(col==="market")fillM();renderAll()},()=>{state="ok";$("conn").textContent="불러오기 실패 · 새로고침해 보세요";renderAll()});
  sub("trades",v=>trades=v);sub("reviews",v=>reviews=v);sub("notes",v=>notes=v);sub("market",v=>market=v);sub("events",v=>events=v);sub("news",v=>news=v);
  $("who").textContent="로그인: "+(user.email||"")}
 
