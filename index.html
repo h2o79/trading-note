@@ -83,6 +83,7 @@ input.n{font-family:var(--mono)}textarea{min-height:72px;resize:vertical}
 .res{font-family:var(--mono);font-weight:600}
 .memo{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .memo.ls{border-left:3px solid var(--up);padding-left:10px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 7em;gap:8px}.srow textarea{grid-column:1/-1;min-height:60px}.srow .del{grid-column:1/-1}
 .day{display:flex;flex-direction:column;gap:8px}
 .dayh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .dayh h3{font-family:var(--mono)}
@@ -248,6 +249,7 @@ input.n{font-family:var(--mono)}textarea{min-height:72px;resize:vertical}
       </div>
       <label>교훈 (다음에 꼭)<textarea id="rLesson"></textarea></label>
       <label>내일 할 것 · 볼 종목<textarea id="rTomorrow"></textarea></label>
+      <div><div class="dayh"><h3>종목별 메모</h3><button class="btn ghost sm" id="rAddS" type="button">+ 종목 추가</button></div><p class="sub">그날 매매했거나 지켜본 종목이 어떻게 움직였는지, 특이점을 적어요. 그날 매매한 종목은 자동으로 칸이 생겨요.</p><div id="rStocks" class="list" style="margin-top:8px"></div></div>
       <div id="rTrades"></div>
       <div class="acts"><button class="btn" id="rSave" type="submit">복기 저장</button><span class="msg" id="rMsg" role="status"></span></div>
     </form>
@@ -409,15 +411,20 @@ $("tList").addEventListener("click",async ev=>{const b=ev.target.closest("button
 /* review */
 const RF=["rMarket","rGood","rBad","rLesson","rTomorrow"],RK=["market","good","bad","lesson","tomorrow"];
 function fillR(){const d=$("rDate").value,r=reviews.find(x=>x.id===d);RF.forEach((f,i)=>$(f).value=r?.[RK[i]]||"");$("rScore").value=r?.score?String(r.score):"";
- const dt=trades.filter(t=>t.date===d);$("rTrades").innerHTML=dt.length?'<div class="msg" style="margin-bottom:6px">이날 매매 '+dt.length+'건</div><ul class="mini">'+dt.map(t=>{const c=calc(t);return'<li><span>'+esc(t.name)+' <span class="tag">'+({plan:"계획",hold:"보유",closed:"청산"}[t.status]||"")+'</span></span><span class="num '+cls(c.pct)+'">'+fPct(c.pct)+'</span></li>'}).join("")+'</ul>':'<div class="msg">이날 기록된 매매가 없어요.</div>'}
+ const dt=trades.filter(t=>t.date===d);$("rTrades").innerHTML=dt.length?'<div class="msg" style="margin-bottom:6px">이날 매매 '+dt.length+'건</div><ul class="mini">'+dt.map(t=>{const c=calc(t);return'<li><span>'+esc(t.name)+' <span class="tag">'+({plan:"계획",hold:"보유",closed:"청산"}[t.status]||"")+'</span></span><span class="num '+cls(c.pct)+'">'+fPct(c.pct)+'</span></li>'}).join("")+'</ul>':'<div class="msg">이날 기록된 매매가 없어요.</div>';
+ $("rStocks").innerHTML="";const ss=Array.isArray(r?.stocks)&&r.stocks.length?r.stocks:[...new Set(dt.map(t=>t.name))].map(n=>({name:n}));ss.forEach(addSRow)}
+function addSRow(s){s=s||{};const d=document.createElement("div");d.className="srow card";d.innerHTML='<input class="sN" placeholder="종목명" aria-label="종목명"><input class="sC n" placeholder="등락 %" inputmode="decimal" aria-label="등락률"><textarea class="sT" placeholder="예: 시초 +5% 갭 후 밀림, 14시 거래량 터지며 회복 / 공구리 지지 / 재료: 수주 공시" aria-label="움직임·특이점"></textarea><div class="del"><button class="btn ghost sm sDel" type="button">칸 삭제</button></div>';d.querySelector(".sN").value=s.name||"";d.querySelector(".sC").value=s.chg??"";d.querySelector(".sT").value=s.note||"";$("rStocks").appendChild(d)}
+const readStocks=()=>[...document.querySelectorAll("#rStocks .srow")].map(x=>({name:x.querySelector(".sN").value.trim(),chg:num(x.querySelector(".sC").value),note:x.querySelector(".sT").value.trim()})).filter(s=>s.name||s.note);
+$("rAddS").addEventListener("click",()=>addSRow());
+$("rStocks").addEventListener("click",e=>{const b=e.target.closest(".sDel");if(b)b.closest(".srow").remove()});
 $("rDate").addEventListener("change",fillR);
 $("rf").addEventListener("submit",async ev=>{ev.preventDefault();if(!db){$("rMsg").textContent="저장소에 연결되지 않아 저장할 수 없어요.";return}
- const d=$("rDate").value;if(!d)return;const o={date:d,score:num($("rScore").value),updatedAt:Date.now()};RF.forEach((f,i)=>o[RK[i]]=$(f).value.trim());
+ const d=$("rDate").value;if(!d)return;const o={date:d,score:num($("rScore").value),updatedAt:Date.now()};RF.forEach((f,i)=>o[RK[i]]=$(f).value.trim());o.stocks=readStocks();
  $("rSave").disabled=true;$("rMsg").textContent="저장 중…";try{await db.collection("reviews").doc(d).set(o);$("rMsg").textContent="저장했어요."}catch(e){$("rMsg").textContent="저장하지 못했어요. 잠시 후 다시 눌러 주세요."}finally{$("rSave").disabled=false}});
 function renderR(){const l=[...reviews].sort((a,b)=>b.id.localeCompare(a.id));
  $("rList").innerHTML=l.length?l.map(r=>'<article class="card"><div class="t1"><strong class="num">'+esc(r.id)+'</strong>'+(r.score?'<span class="pill p-flat">규칙 '+esc(r.score)+'/5</span>':"")+'</div>'+
   (r.market?'<div class="lv">시장 · '+esc(r.market)+'</div>':"")+(r.good?'<div class="memo"><b>잘한 점</b> '+esc(r.good)+'</div>':"")+(r.bad?'<div class="memo"><b>아쉬운 점</b> '+esc(r.bad)+'</div>':"")+
-  (r.lesson?'<div class="memo ls">'+esc(r.lesson)+'</div>':"")+(r.tomorrow?'<div class="memo"><b>내일</b> '+esc(r.tomorrow)+'</div>':"")+
+  (r.lesson?'<div class="memo ls">'+esc(r.lesson)+'</div>':"")+(Array.isArray(r.stocks)&&r.stocks.length?'<ul class="mini">'+r.stocks.map(s=>'<li><span><b>'+esc(s.name)+'</b>'+(s.chg!=null?' <span class="num '+cls(s.chg)+'">'+fPct(s.chg)+'</span>':'')+(s.note?'<br><span class="msg" style="white-space:pre-wrap">'+esc(s.note)+'</span>':'')+'</span></li>').join("")+'</ul>':"")+(r.tomorrow?'<div class="memo"><b>내일</b> '+esc(r.tomorrow)+'</div>':"")+
   '<div class="del"><button class="btn ghost sm" type="button" data-rd="'+esc(r.id)+'">열기</button></div></article>').join(""):'<div class="empty">'+(state==="loading"?"불러오는 중이에요…":"아직 복기가 없어요. 오늘 것부터 적어 보세요.")+'</div>'}
 $("rList").addEventListener("click",e=>{const b=e.target.closest("[data-rd]");if(b){$("rDate").value=b.dataset.rd;fillR();$("rf").scrollIntoView({block:"start"})}});
 
